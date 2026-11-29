@@ -1,10 +1,13 @@
 @if ($errors->any())
-@foreach ($errors->all() as $error)
 <div class="alert alert-danger">
     <button type="button" aria-hidden="true" class="close" onclick="this.parentElement.style.display='none'">×</button>
-    <span><b>Warning -</b> {{ $error }}</span>
+    <b>Warning -</b>
+    <ul class="mb-0">
+        @foreach ($errors->all() as $error)
+        <li>{{ $error }}</li>
+        @endforeach
+    </ul>
 </div>
-@endforeach
 @endif
 
 @foreach (['success', 'successMsg'] as $key)

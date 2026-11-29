@@ -8,6 +8,14 @@ use App\Models\Registration;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Http\Requests\AttendeeRequest;
+use Exception;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Request;
+use App\Exports\AttendeesExport;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Requests\ChangeStateAttendeeRequest;
+
 
 
 class AttendeeController extends Controller
@@ -121,15 +129,50 @@ class AttendeeController extends Controller
         return redirect()->route('attendees.index')->with('success', 'Attendee updated successfully');
 
     }
+    public function changestateattendee(ChangeStateAttendeeRequest $request)
+    {
+        $data = $request->validated();
 
+        try {
+            $attendee = Attendee::findOrFail($data['id']);
+            $attendee->status = $data['status'];
+            $attendee->save();
+
+            return response()->json(['success' => 'Status changed successfully']);
+        } catch (QueryException $e) {
+            Log::error('Error changing attendee status: ' . $e->getMessage());
+            return response()->json(['error' => 'The status could not be changed. Please contact the Administrator.'], 500);
+        } catch (Exception $e) {
+            Log::error('Unexpected error changing attendee status: ' . $e->getMessage());
+            return response()->json(['error' => 'An unexpected error occurred. Please contact the Administrator.'], 500);
+        }
+    }
 
     public function destroy(Attendee $attendee)
     {
-        $attendee->registration()->delete();
-        if ($attendee->image && file_exists(public_path('uploads/attendees/' . $attendee->image))) {
-            unlink(public_path('uploads/attendees/' . $attendee->image));
+        try {
+            $attendee->delete();
+
+            // Delete the photo only after the record was deleted successfully
+            if ($attendee->image && file_exists(public_path('uploads/attendees/' . $attendee->image))) {
+                unlink(public_path('uploads/attendees/' . $attendee->image));
+            }
+
+            return redirect()->route('attendees.index')->with('success', 'Attendee deleted successfully');
+        } catch (QueryException $e) {
+            // Foreign key constraint violation (the attendee has related records)
+            Log::error('Error deleting attendee: ' . $e->getMessage());
+            return redirect()->route('attendees.index')->withErrors('The record you want to delete has related information. Please contact the Administrator.');
+        } catch (Exception $e) {
+            Log::error('Unexpected error deleting attendee: ' . $e->getMessage());
+            return redirect()->route('attendees.index')->withErrors('An unexpected error occurred while deleting the record. Please contact the Administrator.');
         }
-        $attendee->delete();
-        return redirect()->route('attendees.index')->with('success', 'Attendee deleted successfully');
+    }
+    public function exportExcel(Attendee $attendee)
+    {
+        return Excel::download(
+            new AttendeesExport($attendee),
+            'asistente-' . $attendee->id . '-' . Str::slug($attendee->name) . '.xlsx'
+        );
     }
 }

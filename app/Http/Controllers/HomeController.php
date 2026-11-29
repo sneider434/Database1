@@ -10,13 +10,27 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $totalEvents        = Event::count();
-        $totalAttendees     = Attendee::count();
-        $totalRegistrations = Registration::count();
-        $upcomingEvents     = Event::where('start_date', '>=', now())->count();
+        $activeEvents    = Event::where('status', 1)->count();
+        $inactiveEvents  = Event::where('status', 0)->count();
+
+        $activeAttendees   = Attendee::where('status', 1)->count();
+        $inactiveAttendees = Attendee::where('status', 0)->count();
+
+        $totalRegistrations = Registration::whereHas('event', fn ($q) => $q->where('status', 1))
+            ->whereHas('attendee', fn ($q) => $q->where('status', 1))
+            ->count();
+
+        $upcomingEvents = Event::where('status', 1)
+            ->where('start_date', '>=', now())
+            ->count();
 
         return view('home', compact(
-            'totalEvents', 'totalAttendees', 'totalRegistrations', 'upcomingEvents'
+            'activeEvents',
+            'inactiveEvents',
+            'activeAttendees',
+            'inactiveAttendees',
+            'totalRegistrations',
+            'upcomingEvents'
         ));
     }
 }
